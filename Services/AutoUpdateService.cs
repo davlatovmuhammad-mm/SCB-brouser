@@ -101,9 +101,9 @@ public sealed class AutoUpdateService : IDisposable
             return new UpdateCheckResult(false, true, "Ссылка на update.json не задана.");
         }
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var manifestUri) || manifestUri.Scheme != Uri.UriSchemeHttps)
+        if (!ConfigLoader.IsValidUpdateSource(url))
         {
-            return new UpdateCheckResult(false, true, "URL обновлений должен использовать протокол https://.");
+            return new UpdateCheckResult(false, true, "Источник обновлений должен быть https:// или сетевой папкой (\\\\SERVER\\SCB\\update.json).");
         }
 
         if (_checkInProgress)
@@ -114,15 +114,31 @@ public sealed class AutoUpdateService : IDisposable
         _checkInProgress = true;
         try
         {
-            using var response = await Http.GetAsync(manifestUri);
-            if (!response.IsSuccessStatusCode)
+            string json;
+            if (ConfigLoader.IsNetworkOrLocalPath(url))
             {
-                var msg = $"Сервер обновлений вернул код {(int)response.StatusCode}.";
-                EventLogService.Warn("AutoUpdate", msg);
-                return new UpdateCheckResult(false, true, msg);
+                if (!File.Exists(url))
+                {
+                    var msg = $"Файл update.json не найден по пути: {url}";
+                    EventLogService.Warn("AutoUpdate", msg);
+                    return new UpdateCheckResult(false, true, msg);
+                }
+
+                json = await File.ReadAllTextAsync(url);
+            }
+            else
+            {
+                using var response = await Http.GetAsync(url);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var msg = $"Сервер обновлений вернул код {(int)response.StatusCode}.";
+                    EventLogService.Warn("AutoUpdate", msg);
+                    return new UpdateCheckResult(false, true, msg);
+                }
+
+                json = await response.Content.ReadAsStringAsync();
             }
 
-            var json = await response.Content.ReadAsStringAsync();
             var manifest = JsonSerializer.Deserialize<UpdateManifest>(json, JsonOptions);
             if (manifest is null || string.IsNullOrWhiteSpace(manifest.Version) || string.IsNullOrWhiteSpace(manifest.DownloadUrl))
             {
@@ -143,10 +159,10 @@ public sealed class AutoUpdateService : IDisposable
                 return new UpdateCheckResult(false, false, $"Установлена актуальная версия SCB {CurrentVersionString}.");
             }
 
-            if (!Uri.TryCreate(manifest.DownloadUrl.Trim(), UriKind.Absolute, out var downloadUri) ||
-                downloadUri.Scheme != Uri.UriSchemeHttps)
+            var downloadSource = manifest.DownloadUrl.Trim();
+            if (!ConfigLoader.IsValidUpdateSource(downloadSource))
             {
-                const string msg = "Ссылка DownloadUrl в update.json должна использовать https://.";
+                const string msg = "Поле DownloadUrl в update.json должно быть https:// или сетевым путём (\\\\SERVER\\...).";
                 EventLogService.Warn("AutoUpdate", msg);
                 return new UpdateCheckResult(false, true, msg);
             }
@@ -154,7 +170,21 @@ public sealed class AutoUpdateService : IDisposable
             EventLogService.Info("AutoUpdate", $"Найдена новая версия {remoteVersion} (текущая {CurrentVersionString}). Загрузка…");
 
             var installerPath = Path.Combine(Path.GetTempPath(), $"SCB-Update-{remoteVersion}.exe");
-            await DownloadFileAsync(downloadUri, installerPath);
+            if (ConfigLoader.IsNetworkOrLocalPath(downloadSource))
+            {
+                if (!File.Exists(downloadSource))
+                {
+                    var msg = $"Файл установщика не найден: {downloadSource}";
+                    EventLogService.Warn("AutoUpdate", msg);
+                    return new UpdateCheckResult(false, true, msg);
+                }
+
+                await Task.Run(() => File.Copy(downloadSource, installerPath, overwrite: true));
+            }
+            else
+            {
+                await DownloadFileAsync(new Uri(downloadSource), installerPath);
+            }
 
             if (!string.IsNullOrWhiteSpace(manifest.Sha256))
             {
@@ -181,9 +211,9 @@ public sealed class AutoUpdateService : IDisposable
 
             return new UpdateCheckResult(true, false, $"Запущено обновление до версии {remoteVersion}…");
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
         {
-            var msg = $"Не удалось связаться с сервером обновлений: {ex.Message}";
+            var msg = $"Не удалось получить обновление: {ex.Message}";
             EventLogService.Warn("AutoUpdate", msg);
             return new UpdateCheckResult(false, true, msg);
         }

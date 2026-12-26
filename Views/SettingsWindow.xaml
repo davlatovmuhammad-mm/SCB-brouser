@@ -311,6 +311,11 @@
                                 <CheckBox x:Name="BlockPrintAndCopyBox"
                                           Style="{StaticResource SettingsCheckBoxStyle}"
                                           Content="{DynamicResource Loc.ChkBlockPrintCopy}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}"
+                                           Text="{DynamicResource Loc.LblCustomAdDomains}" />
+                                <TextBox x:Name="CustomAdDomainsBox"
+                                         Height="68"
+                                         Style="{StaticResource MultilineTextBoxStyle}" />
                             </StackPanel>
                         </Border>
 
@@ -424,12 +429,34 @@
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecPasswords}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,8"
+                                           Text="{DynamicResource Loc.LblPasswordKeepHint}" />
                                 <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,4"
                                            Text="{DynamicResource Loc.LblSettingsPass}" />
-                                <TextBox x:Name="SettingsPasswordBox" Style="{StaticResource SettingsTextBoxStyle}" />
+                                <PasswordBox x:Name="SettingsPasswordBox"
+                                             Height="34"
+                                             Padding="10,0"
+                                             VerticalContentAlignment="Center"
+                                             FontSize="13"
+                                             Background="{DynamicResource InputBackgroundBrush}"
+                                             Foreground="{DynamicResource ForegroundBrush}"
+                                             BorderBrush="{DynamicResource ToolbarBorderBrush}"
+                                             CaretBrush="{DynamicResource ForegroundBrush}" />
                                 <TextBlock Style="{StaticResource FieldLabelStyle}"
                                            Text="{DynamicResource Loc.LblExitPass}" />
-                                <TextBox x:Name="AdminExitPasswordBox" Style="{StaticResource SettingsTextBoxStyle}" />
+                                <PasswordBox x:Name="AdminExitPasswordBox"
+                                             Height="34"
+                                             Padding="10,0"
+                                             VerticalContentAlignment="Center"
+                                             FontSize="13"
+                                             Background="{DynamicResource InputBackgroundBrush}"
+                                             Foreground="{DynamicResource ForegroundBrush}"
+                                             BorderBrush="{DynamicResource ToolbarBorderBrush}"
+                                             CaretBrush="{DynamicResource ForegroundBrush}" />
+                                <CheckBox x:Name="DisableQuickExitBox"
+                                          Margin="0,10,0,0"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkDisableQuickExit}" />
                             </StackPanel>
                         </Border>
 

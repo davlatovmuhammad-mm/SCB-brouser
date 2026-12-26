@@ -41,6 +41,9 @@ public sealed class BrowserConfig
     /// <summary>Блокировать рекламу, баннеры и трекеры (сеть + скрытие рекламных блоков).</summary>
     public bool BlockAds { get; set; } = true;
 
+    /// <summary>Дополнительные пользовательские рекламные домены для блокировки.</summary>
+    public List<string> CustomBlockedAdDomains { get; set; } = [];
+
     /// <summary>Включить расписание работы (ночной режим вне рабочих часов).</summary>
     public bool ScheduleEnabled { get; set; }
 

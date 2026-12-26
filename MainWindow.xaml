@@ -250,6 +250,23 @@
                                                         </Button.Visibility>
                                                     </Button>
 
+                                                    <!-- Кнопка отключения звука на вкладке (появляется при воспроизведении аудио) -->
+                                                    <Button DockPanel.Dock="Right"
+                                                            Style="{StaticResource TabCloseButtonStyle}"
+                                                            FontSize="10.5"
+                                                            Content="{Binding AudioIcon}"
+                                                            ToolTip="{DynamicResource Loc.TipToggleMute}"
+                                                            Tag="{Binding}"
+                                                            Click="ToggleTabMute_Click">
+                                                        <Button.Visibility>
+                                                            <Binding Path="ShowAudioButton">
+                                                                <Binding.Converter>
+                                                                    <BooleanToVisibilityConverter />
+                                                                </Binding.Converter>
+                                                            </Binding>
+                                                        </Button.Visibility>
+                                                    </Button>
+
                                                     <!-- Фавиконка или глобус по умолчанию -->
                                                     <Grid DockPanel.Dock="Left"
                                                           Width="16"

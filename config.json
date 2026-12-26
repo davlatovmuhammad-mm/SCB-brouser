@@ -1,56 +1,38 @@
 {
-  "StartUrl": "https://example.com",
+  "StartUrl": "https://www.youtube.com",
   "Fullscreen": false,
   "IdleResetMinutes": 0,
   "ClearDataOnExit": true,
   "AutoRestartOnCrash": true,
   "ZoomPercent": 100,
   "Theme": "Light",
+  "Language": "ru",
   "AllowDownloads": false,
   "StrictFrameCheck": false,
   "BlockPrintAndCopy": false,
+  "BlockAds": true,
+  "CustomBlockedAdDomains": [],
   "ScheduleEnabled": false,
   "WorkStartTime": "08:00",
   "WorkEndTime": "20:00",
   "ScheduleMessage": "Киоск временно не работает.",
   "RemoteConfigUrl": "",
   "RemoteConfigIntervalMinutes": 0,
-  "AdminExitPassword": "1234",
-  "SettingsPassword": "0000",
+  "AutoUpdateUrl": "",
+  "AutoUpdateIntervalMinutes": 60,
+  "AdminExitPassword": "pbkdf2$100000$yiYBPfWoxO0NkpEJCBK2cw==$wJNn9OayZhTKSvhpOZVpkMIpbf+8WRuYl5UIhQofPG8=",
+  "SettingsPassword": "pbkdf2$100000$0VsHMxaooimtUA53KdL3dA==$BGR6bAaoxAOTYNPKlU/PlzTZZTsN/XuGcQxQVHJzSAc=",
   "AllowedDomains": [
-    "example.com",
-    "formula55.tj",
-    "https",
-    "www.sofascore.com",
-    "1xbet.tj",
-    "www.365scores.com",
-    "www.flashscore.com.ua"
+    "youtube.com",
+    "youtu.be",
+    "googlevideo.com",
+    "ytimg.com"
   ],
   "AllowedPathPrefixes": [],
   "QuickSites": [
     {
-      "Title": "FORMULA",
-      "Url": "https://formula55.tj"
-    },
-    {
-      "Title": "FORMULA 2",
-      "Url": "https://old.formula55.tj"
-    },
-    {
-      "Title": "FLASHSCORE",
-      "Url": "https://www.flashscore.com.ua/"
-    },
-    {
-      "Title": "365score",
-      "Url": "https://www.365scores.com/ru"
-    },
-    {
-      "Title": "SOFA",
-      "Url": "https://www.sofascore.com/ru"
-    },
-    {
-      "Title": "1XBET",
-      "Url": "https://1xbet.tj/ru"
+      "Title": "YouTube",
+      "Url": "https://www.youtube.com"
     }
   ]
 }

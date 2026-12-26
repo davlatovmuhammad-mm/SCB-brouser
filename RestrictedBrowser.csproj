@@ -10,7 +10,7 @@
     <AssemblyName>SCB</AssemblyName>
     <AssemblyTitle>SCB — Smart Custom Browser</AssemblyTitle>
     <Product>SCB (Smart Custom Browser)</Product>
-    <Version>1.0.3</Version>
+    <Version>1.1.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>

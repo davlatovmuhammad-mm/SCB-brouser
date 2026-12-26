@@ -117,6 +117,11 @@ public static class ConfigLoader
         path ??= DefaultPath;
         var tempPath = path + ".tmp";
 
+        // При сохранении пароли всегда записываются в виде PBKDF2-хэша, никогда открытым текстом.
+        config.SettingsPassword = PasswordHasher.EnsureHashed(
+            string.IsNullOrEmpty(config.SettingsPassword) ? BrowserConfig.DefaultSettingsPassword : config.SettingsPassword);
+        config.AdminExitPassword = PasswordHasher.EnsureHashed(config.AdminExitPassword);
+
         try
         {
             var json = JsonSerializer.Serialize(config, WriteOptions);
@@ -131,6 +136,39 @@ public static class ConfigLoader
                 "Если приложение установлено в Program Files, запустите его с правами администратора или перенесите в доступную для записи папку.",
                 ex);
         }
+    }
+
+    /// <summary>Возвращает <c>true</c>, если строка — сетевой UNC-путь (<c>\\SERVER\...</c>) или локальный путь к файлу.</summary>
+    public static bool IsNetworkOrLocalPath(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        var trimmed = value.Trim();
+        if (trimmed.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return trimmed.Length > 4 && trimmed.IndexOf('\\', 2) > 2;
+        }
+
+        return Path.IsPathRooted(trimmed) && !trimmed.Contains("://", StringComparison.Ordinal);
+    }
+
+    /// <summary>Проверяет, что источник обновлений — <c>https://</c>, UNC-путь (<c>\\SERVER\...</c>) или локальный путь.</summary>
+    public static bool IsValidUpdateSource(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        if (IsNetworkOrLocalPath(value))
+        {
+            return true;
+        }
+
+        return Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
     }
 
     /// <summary>Разбирает время в формате <c>HH:mm</c>.</summary>
@@ -236,6 +274,7 @@ public static class ConfigLoader
                         !string.Equals(d, "https", StringComparison.OrdinalIgnoreCase))
             .ToList();
         config.AllowedPathPrefixes = CleanList(config.AllowedPathPrefixes ?? []);
+        config.CustomBlockedAdDomains = CleanList(config.CustomBlockedAdDomains ?? []);
         config.QuickSites = (config.QuickSites ?? [])
             .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Title) && !string.IsNullOrWhiteSpace(s.Url))
             .Select(s => new AllowedSite { Title = s.Title.Trim(), Url = NormalizeUrl(s.Url) })
@@ -405,13 +444,10 @@ public static class ConfigLoader
             throw new ConfigurationException("Интервал удалённого обновления (RemoteConfigIntervalMinutes) не может быть отрицательным.");
         }
 
-        if (!string.IsNullOrEmpty(config.RemoteConfigUrl))
+        if (!string.IsNullOrEmpty(config.RemoteConfigUrl) && !IsValidUpdateSource(config.RemoteConfigUrl))
         {
-            if (!Uri.TryCreate(config.RemoteConfigUrl, UriKind.Absolute, out var remoteUri) ||
-                remoteUri.Scheme != Uri.UriSchemeHttps)
-            {
-                throw new ConfigurationException("URL удалённой конфигурации (RemoteConfigUrl) должен использовать защищённый протокол https://.");
-            }
+            throw new ConfigurationException(
+                "Путь удалённой конфигурации (RemoteConfigUrl) должен быть HTTPS-ссылкой (https://...) или сетевой/локальной папкой (\\\\SERVER\\SCB\\config.json).");
         }
 
         if (config.AutoUpdateIntervalMinutes < 0)
@@ -419,13 +455,10 @@ public static class ConfigLoader
             throw new ConfigurationException("Интервал проверки обновлений (AutoUpdateIntervalMinutes) не может быть отрицательным.");
         }
 
-        if (!string.IsNullOrEmpty(config.AutoUpdateUrl))
+        if (!string.IsNullOrEmpty(config.AutoUpdateUrl) && !IsValidUpdateSource(config.AutoUpdateUrl))
         {
-            if (!Uri.TryCreate(config.AutoUpdateUrl, UriKind.Absolute, out var updateUri) ||
-                updateUri.Scheme != Uri.UriSchemeHttps)
-            {
-                throw new ConfigurationException("URL автообновления (AutoUpdateUrl) должен использовать защищённый протокол https://.");
-            }
+            throw new ConfigurationException(
+                "Путь автообновления (AutoUpdateUrl) должен быть HTTPS-ссылкой (https://...) или сетевой/локальной папкой (\\\\SERVER\\SCB\\update.json).");
         }
 
         if (config.AllowedDomains.Count == 0)

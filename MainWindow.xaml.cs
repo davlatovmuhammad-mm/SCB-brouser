@@ -563,7 +563,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (AdBlockService.ShouldBlockRequest(e.Request.Uri))
+        if (AdBlockService.ShouldBlockRequest(e.Request.Uri, _config.CustomBlockedAdDomains))
         {
             e.Response = _webViewEnvironment.CreateWebResourceResponse(null, 403, "Blocked", string.Empty);
         }
@@ -641,6 +641,20 @@ public partial class MainWindow : Window
             }
         };
         core.FaviconChanged += (_, _) => _ = LoadFaviconAsync(tab, core);
+        core.IsDocumentPlayingAudioChanged += (_, _) =>
+        {
+            if (!tab.IsDisposed)
+            {
+                tab.IsAudible = core.IsDocumentPlayingAudio;
+            }
+        };
+        core.IsMutedChanged += (_, _) =>
+        {
+            if (!tab.IsDisposed)
+            {
+                tab.IsMuted = core.IsMuted;
+            }
+        };
         core.WebResourceRequested += Core_WebResourceRequested;
         core.FrameNavigationStarting += Core_FrameNavigationStarting;
         core.NewWindowRequested += (_, e) => OnTabNewWindowRequested(tab, e);
@@ -956,6 +970,33 @@ public partial class MainWindow : Window
         {
             await CloseTabAsync(tab);
         }
+    }
+
+    private void ToggleTabMute_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Button { Tag: BrowserTab { WebView.CoreWebView2: { } core } tab })
+        {
+            core.IsMuted = !core.IsMuted;
+            tab.IsMuted = core.IsMuted;
+        }
+    }
+
+    private async Task SwitchRelativeTabAsync(int offset)
+    {
+        if (_openTabs.Count <= 1 || _activeTab is null)
+        {
+            return;
+        }
+
+        var index = _openTabs.IndexOf(_activeTab);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var nextIndex = (index + offset + _openTabs.Count) % _openTabs.Count;
+        await ActivateTabAsync(_openTabs[nextIndex]);
     }
 
     private async void QuickSiteButton_Click(object sender, RoutedEventArgs e)
@@ -1390,6 +1431,38 @@ public partial class MainWindow : Window
                 return;
             }
 
+            if (key == Key.T)
+            {
+                e.Handled = true;
+                _ = OpenStartupTabAsync();
+                return;
+            }
+
+            if (key == Key.W)
+            {
+                e.Handled = true;
+                if (_activeTab is { IsPinned: false } active && _openTabs.Count > 1)
+                {
+                    _ = CloseTabAsync(active);
+                }
+
+                return;
+            }
+
+            if (key == Key.Tab)
+            {
+                e.Handled = true;
+                _ = SwitchRelativeTabAsync(1);
+                return;
+            }
+
+            if (key == Key.R)
+            {
+                e.Handled = true;
+                ReloadButton_Click(this, new RoutedEventArgs());
+                return;
+            }
+
             if (key is Key.OemPlus or Key.Add)
             {
                 e.Handled = true;
@@ -1410,6 +1483,12 @@ public partial class MainWindow : Window
                 SetActiveZoom(_config.ZoomPercent);
                 return;
             }
+        }
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.Tab)
+        {
+            e.Handled = true;
+            _ = SwitchRelativeTabAsync(-1);
+            return;
         }
 
         Action? action = null;
@@ -1709,9 +1788,7 @@ public partial class MainWindow : Window
     }
 
     private static bool PasswordMatches(string entered, string expected) =>
-        CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(entered),
-            Encoding.UTF8.GetBytes(expected));
+        PasswordHasher.Verify(entered, expected);
 
     private void ForceClose()
     {
@@ -1803,6 +1880,8 @@ public sealed class BrowserTab : INotifyPropertyChanged
     private bool _isActive;
     private bool _canClose;
     private bool _isPinned;
+    private bool _isAudible;
+    private bool _isMuted;
     private ImageSource? _favicon;
 
     public BrowserTab(string title, string homeUrl, string? bookmarkUrl)
@@ -1890,10 +1969,48 @@ public sealed class BrowserTab : INotifyPropertyChanged
             _isPinned = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPinned)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowCloseButton)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowAudioButton)));
+        }
+    }
+
+    public bool IsAudible
+    {
+        get => _isAudible;
+        set
+        {
+            if (_isAudible == value)
+            {
+                return;
+            }
+
+            _isAudible = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAudible)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowAudioButton)));
+        }
+    }
+
+    public bool IsMuted
+    {
+        get => _isMuted;
+        set
+        {
+            if (_isMuted == value)
+            {
+                return;
+            }
+
+            _isMuted = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsMuted)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowAudioButton)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AudioIcon)));
         }
     }
 
     public bool ShowCloseButton => _canClose && !_isPinned;
+
+    public bool ShowAudioButton => (_isAudible || _isMuted) && !_isPinned;
+
+    public string AudioIcon => _isMuted ? "\uE74F" : "\uE767";
 
     internal WebView2? WebView { get; set; }
 

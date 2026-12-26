@@ -33,6 +33,8 @@ public partial class SettingsWindow : Window
     private readonly Func<string?, Task<UpdateCheckResult>>? _checkUpdatesAsync;
     private readonly string _configPath;
     private readonly ObservableCollection<QuickSiteRow> _quickSites = [];
+    private string _existingSettingsPassword = BrowserConfig.DefaultSettingsPassword;
+    private string _existingAdminExitPassword = string.Empty;
     private bool _isInitializing = true;
 
     public SettingsWindow(
@@ -105,6 +107,7 @@ public partial class SettingsWindow : Window
         AllowDownloadsBox.IsChecked = config.AllowDownloads;
         StrictFrameCheckBox.IsChecked = config.StrictFrameCheck;
         BlockPrintAndCopyBox.IsChecked = config.BlockPrintAndCopy;
+        CustomAdDomainsBox.Text = string.Join(Environment.NewLine, config.CustomBlockedAdDomains);
         DarkThemeBox.IsChecked = string.Equals(config.Theme, "Dark", StringComparison.OrdinalIgnoreCase);
 
         ScheduleEnabledBox.IsChecked = config.ScheduleEnabled;
@@ -119,8 +122,14 @@ public partial class SettingsWindow : Window
 
         AllowedDomainsBox.Text = string.Join(Environment.NewLine, config.AllowedDomains);
         AllowedPathPrefixesBox.Text = string.Join(Environment.NewLine, config.AllowedPathPrefixes);
-        SettingsPasswordBox.Text = config.SettingsPassword;
-        AdminExitPasswordBox.Text = config.AdminExitPassword;
+
+        _existingSettingsPassword = string.IsNullOrEmpty(config.SettingsPassword)
+            ? BrowserConfig.DefaultSettingsPassword
+            : config.SettingsPassword;
+        _existingAdminExitPassword = config.AdminExitPassword;
+        SettingsPasswordBox.Clear();
+        AdminExitPasswordBox.Clear();
+        DisableQuickExitBox.IsChecked = string.IsNullOrEmpty(_existingAdminExitPassword);
 
         _quickSites.Clear();
         foreach (var site in config.QuickSites)
@@ -140,6 +149,7 @@ public partial class SettingsWindow : Window
         Theme = DarkThemeBox.IsChecked == true ? "Dark" : "Light",
         Language = LanguageCombo.SelectedValue as string ?? LocalizationService.DefaultLanguage,
         BlockAds = BlockAdsBox.IsChecked == true,
+        CustomBlockedAdDomains = SplitLines(CustomAdDomainsBox.Text),
         AllowDownloads = AllowDownloadsBox.IsChecked == true,
         StrictFrameCheck = StrictFrameCheckBox.IsChecked == true,
         BlockPrintAndCopy = BlockPrintAndCopyBox.IsChecked == true,
@@ -151,8 +161,14 @@ public partial class SettingsWindow : Window
         RemoteConfigIntervalMinutes = remoteIntervalMinutes,
         AutoUpdateUrl = AutoUpdateUrlBox.Text,
         AutoUpdateIntervalMinutes = autoUpdateIntervalMinutes,
-        AdminExitPassword = AdminExitPasswordBox.Text,
-        SettingsPassword = SettingsPasswordBox.Text,
+        AdminExitPassword = DisableQuickExitBox.IsChecked == true
+            ? string.Empty
+            : (!string.IsNullOrEmpty(AdminExitPasswordBox.Password)
+                ? PasswordHasher.Hash(AdminExitPasswordBox.Password)
+                : PasswordHasher.EnsureHashed(_existingAdminExitPassword)),
+        SettingsPassword = !string.IsNullOrEmpty(SettingsPasswordBox.Password)
+            ? PasswordHasher.Hash(SettingsPasswordBox.Password)
+            : PasswordHasher.EnsureHashed(_existingSettingsPassword),
         AllowedDomains = SplitLines(AllowedDomainsBox.Text),
         AllowedPathPrefixes = SplitLines(AllowedPathPrefixesBox.Text),
         QuickSites = _quickSites
@@ -183,14 +199,6 @@ public partial class SettingsWindow : Window
             NavUpdates.IsChecked = true;
             ShowMessage("Интервал проверки обновлений программы должен быть целым числом (0 или больше).", isError: true);
             AutoUpdateIntervalBox.Focus();
-            return;
-        }
-
-        if (string.IsNullOrEmpty(SettingsPasswordBox.Text))
-        {
-            NavSecurity.IsChecked = true;
-            ShowMessage("Пароль входа в настройки не может быть пустым.", isError: true);
-            SettingsPasswordBox.Focus();
             return;
         }
 
