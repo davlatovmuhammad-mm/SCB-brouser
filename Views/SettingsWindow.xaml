@@ -1,0 +1,491 @@
+<Window x:Class="RestrictedBrowser.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:RestrictedBrowser.Views"
+        Title="SCB — Настройки"
+        Width="860"
+        Height="660"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStyle="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        BorderBrush="{DynamicResource ToolbarBorderBrush}"
+        BorderThickness="1">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <!-- Верхняя шапка -->
+            <RowDefinition Height="54" />
+            <!-- Основная область: левое меню + карточки настроек -->
+            <RowDefinition Height="*" />
+            <!-- Баннер сообщений -->
+            <RowDefinition Height="Auto" />
+            <!-- Нижняя панель кнопок -->
+            <RowDefinition Height="62" />
+        </Grid.RowDefinitions>
+
+        <!-- ШАПКА -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource ToolbarBackgroundBrush}"
+                BorderBrush="{DynamicResource ToolbarBorderBrush}"
+                BorderThickness="0,0,0,1"
+                MouseLeftButtonDown="Header_MouseLeftButtonDown">
+            <DockPanel Margin="20,0" LastChildFill="True">
+                <Button DockPanel.Dock="Right"
+                        Style="{StaticResource NavButtonStyle}"
+                        Content="&#xE711;"
+                        ToolTip="{DynamicResource Loc.TipClose}"
+                        IsCancel="True" />
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Width="22"
+                           Height="22"
+                           Margin="0,0,10,0"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Source="pack://application:,,,/Assets/app.ico" />
+                    <TextBlock VerticalAlignment="Center"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource ForegroundBrush}"
+                               Text="{DynamicResource Loc.SettingsTitle}" />
+                    <Border Margin="10,0,0,0"
+                            Padding="8,2"
+                            VerticalAlignment="Center"
+                            CornerRadius="10"
+                            Background="{DynamicResource AccentSoftBrush}">
+                        <TextBlock x:Name="VersionBadgeText"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   Text="v1.0.2" />
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- КОНТЕНТ: БОКОВАЯ НАВИГАЦИЯ + КАРТОЧКИ -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="226" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Левое меню категорий -->
+            <Border Grid.Column="0"
+                    Padding="12,16"
+                    Background="{DynamicResource TabStripBackgroundBrush}"
+                    BorderBrush="{DynamicResource ToolbarBorderBrush}"
+                    BorderThickness="0,0,1,0">
+                <StackPanel>
+                    <RadioButton x:Name="NavSites"
+                                 Style="{StaticResource SettingsSidebarItemStyle}"
+                                 IsChecked="True"
+                                 Checked="NavSection_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Width="22" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE737;" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource Loc.NavSites}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavAppearance"
+                                 Style="{StaticResource SettingsSidebarItemStyle}"
+                                 Checked="NavSection_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Width="22" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE790;" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource Loc.NavAppearance}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavKiosk"
+                                 Style="{StaticResource SettingsSidebarItemStyle}"
+                                 Checked="NavSection_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Width="22" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE72E;" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource Loc.NavKiosk}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavSchedule"
+                                 Style="{StaticResource SettingsSidebarItemStyle}"
+                                 Checked="NavSection_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Width="22" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE823;" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource Loc.NavSchedule}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavUpdates"
+                                 Style="{StaticResource SettingsSidebarItemStyle}"
+                                 Checked="NavSection_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Width="22" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE895;" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource Loc.NavUpdates}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavSecurity"
+                                 Style="{StaticResource SettingsSidebarItemStyle}"
+                                 Checked="NavSection_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Width="22" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE8D7;" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource Loc.NavSecurity}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </Border>
+
+            <!-- Правая область с карточками выбранного раздела -->
+            <ScrollViewer x:Name="ContentScrollViewer"
+                          Grid.Column="1"
+                          Padding="24,18,24,18"
+                          VerticalScrollBarVisibility="Auto">
+                <Grid>
+
+                    <!-- РАЗДЕЛ 1: ВКЛАДКИ И САЙТЫ -->
+                    <StackPanel x:Name="PageSites" Visibility="Visible">
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecStartPage}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6"
+                                           Text="{DynamicResource Loc.LblStartPage}" />
+                                <TextBox x:Name="StartUrlBox" Style="{StaticResource SettingsTextBoxStyle}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecQuickSites}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6"
+                                           Text="{DynamicResource Loc.LblQuickSites}" />
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="165" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="40" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource FieldLabelStyle}" Margin="0" Text="{DynamicResource Loc.LblSiteTitle}" />
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource Loc.LblSiteUrl}" />
+                                </Grid>
+                                <ItemsControl x:Name="QuickSitesList" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type views:QuickSiteRow}">
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="165" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="40" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0"
+                                                         Style="{StaticResource SettingsTextBoxStyle}"
+                                                         Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Grid.Column="1"
+                                                         Margin="8,0,0,0"
+                                                         Style="{StaticResource SettingsTextBoxStyle}"
+                                                         Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
+                                                         LostFocus="QuickSiteUrl_LostFocus"
+                                                         KeyDown="QuickSiteUrl_KeyDown" />
+                                                <Button Grid.Column="2"
+                                                        HorizontalAlignment="Right"
+                                                        Style="{StaticResource NavButtonStyle}"
+                                                        Content="&#xE74D;"
+                                                        ToolTip="{DynamicResource Loc.TipRemoveSite}"
+                                                        Tag="{Binding}"
+                                                        Click="RemoveQuickSite_Click" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button HorizontalAlignment="Left"
+                                        Margin="0,4,0,0"
+                                        Style="{StaticResource DialogButtonStyle}"
+                                        Content="{DynamicResource Loc.BtnAddSite}"
+                                        Click="AddQuickSite_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecWhitelist}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6"
+                                           Text="{DynamicResource Loc.LblAllowedDomains}" />
+                                <TextBox x:Name="AllowedDomainsBox" Style="{StaticResource MultilineTextBoxStyle}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}"
+                                           Text="{DynamicResource Loc.LblAllowedPaths}" />
+                                <TextBox x:Name="AllowedPathPrefixesBox" Style="{StaticResource MultilineTextBoxStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- РАЗДЕЛ 2: ВНЕШНИЙ ВИД -->
+                    <StackPanel x:Name="PageAppearance" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecLanguage}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,8"
+                                           Text="{DynamicResource Loc.LblLanguage}" />
+                                <ComboBox x:Name="LanguageCombo"
+                                          Width="220"
+                                          Height="34"
+                                          HorizontalAlignment="Left"
+                                          VerticalContentAlignment="Center"
+                                          FontSize="13"
+                                          DisplayMemberPath="DisplayName"
+                                          SelectedValuePath="Code"
+                                          SelectionChanged="LanguageCombo_SelectionChanged" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecTheme}" />
+                                <CheckBox x:Name="DarkThemeBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkDarkTheme}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}"
+                                           Text="{DynamicResource Loc.LblThemeHint}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecZoom}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,8"
+                                           Text="{DynamicResource Loc.LblZoom}" />
+                                <DockPanel Margin="0,2,0,4">
+                                    <Border DockPanel.Dock="Right"
+                                            Width="56"
+                                            Padding="0,4"
+                                            CornerRadius="8"
+                                            Background="{DynamicResource AccentSoftBrush}">
+                                        <TextBlock x:Name="ZoomValueText"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AccentBrush}"
+                                                   Text="100%" />
+                                    </Border>
+                                    <Slider x:Name="ZoomSlider"
+                                            Minimum="80"
+                                            Maximum="200"
+                                            TickFrequency="10"
+                                            IsSnapToTickEnabled="True"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,14,0"
+                                            ValueChanged="ZoomSlider_ValueChanged" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- РАЗДЕЛ 3: КИОСК И ЗАЩИТА -->
+                    <StackPanel x:Name="PageKiosk" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecKioskMode}" />
+                                <CheckBox x:Name="FullscreenBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkFullscreen}" />
+                                <CheckBox x:Name="AutoStartBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkAutoStart}" />
+                                <CheckBox x:Name="AutoRestartBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkAutoRestart}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecContentFilter}" />
+                                <CheckBox x:Name="BlockAdsBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkBlockAds}" />
+                                <CheckBox x:Name="AllowDownloadsBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkAllowDownloads}" />
+                                <CheckBox x:Name="StrictFrameCheckBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkStrictFrame}" />
+                                <CheckBox x:Name="BlockPrintAndCopyBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkBlockPrintCopy}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecAutoCleanup}" />
+                                <CheckBox x:Name="ClearDataOnExitBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkClearOnExit}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}"
+                                           Text="{DynamicResource Loc.LblIdleReset}" />
+                                <ComboBox x:Name="IdleResetMinutesCombo"
+                                          Width="200"
+                                          Height="34"
+                                          HorizontalAlignment="Left"
+                                          VerticalContentAlignment="Center"
+                                          FontSize="13"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Minutes" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- РАЗДЕЛ 4: РАСПИСАНИЕ -->
+                    <StackPanel x:Name="PageSchedule" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecSchedule}" />
+                                <CheckBox x:Name="ScheduleEnabledBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkSchedule}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,6">
+                                    <StackPanel Margin="0,0,18,0">
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource Loc.LblWorkStart}" />
+                                        <TextBox x:Name="WorkStartTimeBox" Width="110" Style="{StaticResource SettingsTextBoxStyle}" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource Loc.LblWorkEnd}" />
+                                        <TextBox x:Name="WorkEndTimeBox" Width="110" Style="{StaticResource SettingsTextBoxStyle}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="{DynamicResource Loc.LblScheduleMsg}" />
+                                <TextBox x:Name="ScheduleMessageBox" Style="{StaticResource SettingsTextBoxStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- РАЗДЕЛ 5: ОБНОВЛЕНИЯ И СЕТЬ -->
+                    <StackPanel x:Name="PageUpdates" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecLocalConfig}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,10"
+                                           Text="{DynamicResource Loc.LblLocalConfig}" />
+                                <WrapPanel>
+                                    <Button Margin="0,0,8,4"
+                                            Style="{StaticResource AccentDialogButtonStyle}"
+                                            Content="{DynamicResource Loc.BtnImportConfig}"
+                                            Click="ImportConfig_Click" />
+                                    <Button Margin="0,0,8,4"
+                                            Style="{StaticResource DialogButtonStyle}"
+                                            Content="{DynamicResource Loc.BtnExportConfig}"
+                                            Click="ExportConfig_Click" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecRemoteConfig}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6"
+                                           Text="{DynamicResource Loc.LblRemoteConfigUrl}" />
+                                <TextBox x:Name="RemoteConfigUrlBox" Style="{StaticResource SettingsTextBoxStyle}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}"
+                                           Text="{DynamicResource Loc.LblRemoteConfigInterval}" />
+                                <TextBox x:Name="RemoteConfigIntervalBox"
+                                         Width="120"
+                                         HorizontalAlignment="Left"
+                                         Style="{StaticResource SettingsTextBoxStyle}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecAutoUpdate}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6"
+                                           Text="{DynamicResource Loc.LblAutoUpdateUrl}" />
+                                <TextBox x:Name="AutoUpdateUrlBox" Style="{StaticResource SettingsTextBoxStyle}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Bottom">
+                                    <StackPanel Margin="0,0,16,0">
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,4"
+                                                   Text="{DynamicResource Loc.LblAutoUpdateInterval}" />
+                                        <TextBox x:Name="AutoUpdateIntervalBox"
+                                                 Width="120"
+                                                 HorizontalAlignment="Left"
+                                                 Style="{StaticResource SettingsTextBoxStyle}" />
+                                    </StackPanel>
+                                    <Button x:Name="CheckUpdateNowButton"
+                                            VerticalAlignment="Bottom"
+                                            Height="34"
+                                            Style="{StaticResource DialogButtonStyle}"
+                                            Content="{DynamicResource Loc.BtnCheckUpdates}"
+                                            Click="CheckUpdateNow_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- РАЗДЕЛ 6: ПАРОЛИ И СИСТЕМА -->
+                    <StackPanel x:Name="PageSecurity" Visibility="Collapsed">
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecPasswords}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,4"
+                                           Text="{DynamicResource Loc.LblSettingsPass}" />
+                                <TextBox x:Name="SettingsPasswordBox" Style="{StaticResource SettingsTextBoxStyle}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}"
+                                           Text="{DynamicResource Loc.LblExitPass}" />
+                                <TextBox x:Name="AdminExitPasswordBox" Style="{StaticResource SettingsTextBoxStyle}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecMaintenance}" />
+                                <WrapPanel Margin="0,4,0,6">
+                                    <Button x:Name="ClearDataButton"
+                                            Margin="0,0,8,8"
+                                            Style="{StaticResource DialogButtonStyle}"
+                                            Content="{DynamicResource Loc.BtnClearData}"
+                                            Click="ClearData_Click" />
+                                    <Button Margin="0,0,8,8"
+                                            Style="{StaticResource DialogButtonStyle}"
+                                            Content="{DynamicResource Loc.BtnOpenLogs}"
+                                            Click="OpenLogs_Click" />
+                                    <Button Margin="0,0,8,8"
+                                            Style="{StaticResource DangerDialogButtonStyle}"
+                                            Content="{DynamicResource Loc.BtnExitApp}"
+                                            Click="Exit_Click" />
+                                </WrapPanel>
+                                <TextBlock x:Name="ConfigPathText" Style="{StaticResource FieldLabelStyle}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- СООБЩЕНИЕ ОБ ОШИБКЕ / РЕЗУЛЬТАТЕ -->
+        <Border x:Name="MessageBanner"
+                Grid.Row="2"
+                Padding="20,9"
+                Background="{DynamicResource DangerBrush}"
+                Visibility="Collapsed">
+            <TextBlock x:Name="MessageBannerText"
+                       FontSize="13"
+                       Foreground="White"
+                       TextWrapping="Wrap" />
+        </Border>
+
+        <!-- НИЖНЯЯ ПАНЕЛЬ -->
+        <Border Grid.Row="3"
+                Background="{DynamicResource ToolbarBackgroundBrush}"
+                BorderBrush="{DynamicResource ToolbarBorderBrush}"
+                BorderThickness="0,1,0,0">
+            <StackPanel Margin="20,0" HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Margin="0,0,10,0"
+                        Style="{StaticResource DialogButtonStyle}"
+                        Content="{DynamicResource Loc.BtnCancel}"
+                        IsCancel="True" />
+                <Button Style="{StaticResource AccentDialogButtonStyle}"
+                        Content="{DynamicResource Loc.BtnSave}"
+                        Click="Save_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

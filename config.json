@@ -1,0 +1,34 @@
+{
+  "StartUrl": "https://example.com",
+  "Fullscreen": false,
+  "IdleResetMinutes": 0,
+  "ClearDataOnExit": true,
+  "AutoRestartOnCrash": true,
+  "ZoomPercent": 100,
+  "Theme": "Light",
+  "Language": "ru",
+  "AllowDownloads": false,
+  "StrictFrameCheck": false,
+  "BlockPrintAndCopy": false,
+  "BlockAds": true,
+  "ScheduleEnabled": false,
+  "WorkStartTime": "08:00",
+  "WorkEndTime": "20:00",
+  "ScheduleMessage": "Киоск временно не работает.",
+  "RemoteConfigUrl": "",
+  "RemoteConfigIntervalMinutes": 0,
+  "AutoUpdateUrl": "",
+  "AutoUpdateIntervalMinutes": 60,
+  "AdminExitPassword": "1234",
+  "SettingsPassword": "0000",
+  "AllowedDomains": [
+    "example.com"
+  ],
+  "AllowedPathPrefixes": [],
+  "QuickSites": [
+    { "Title": "Главная", "Url": "https://example.com" },
+    { "Title": "Портал", "Url": "https://www.example.com/" },
+    { "Title": "Документация", "Url": "https://example.com/docs" }
+  ]
+}
+
