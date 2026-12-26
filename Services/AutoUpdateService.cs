@@ -91,11 +91,12 @@ public sealed class AutoUpdateService : IDisposable
     }
 
     /// <summary>
-    /// Проверяет наличие новой версии и при обнаружении запускает тихую установку.
+    /// Проверяет наличие новой версии и при обнаружении скачивает (с отчётом о прогрессе 0–100%)
+    /// и запускает тихую установку.
     /// </summary>
-    public async Task<UpdateCheckResult> CheckAndApplyAsync(string? urlOverride = null)
+    public async Task<UpdateCheckResult> CheckAndApplyAsync(string? urlOverride = null, IProgress<int>? downloadProgress = null)
     {
-        var url = string.IsNullOrWhiteSpace(urlOverride) ? _manifestUrl : urlOverride.Trim();
+        var url = ConfigLoader.NormalizeRemoteSourceUrl(string.IsNullOrWhiteSpace(urlOverride) ? _manifestUrl : urlOverride);
         if (string.IsNullOrWhiteSpace(url))
         {
             return new UpdateCheckResult(false, true, "Ссылка на update.json не задана.");
@@ -159,7 +160,7 @@ public sealed class AutoUpdateService : IDisposable
                 return new UpdateCheckResult(false, false, $"Установлена актуальная версия SCB {CurrentVersionString}.");
             }
 
-            var downloadSource = manifest.DownloadUrl.Trim();
+            var downloadSource = ConfigLoader.NormalizeRemoteSourceUrl(manifest.DownloadUrl);
             if (!ConfigLoader.IsValidUpdateSource(downloadSource))
             {
                 const string msg = "Поле DownloadUrl в update.json должно быть https:// или сетевым путём (\\\\SERVER\\...).";
@@ -179,11 +180,13 @@ public sealed class AutoUpdateService : IDisposable
                     return new UpdateCheckResult(false, true, msg);
                 }
 
+                downloadProgress?.Report(50);
                 await Task.Run(() => File.Copy(downloadSource, installerPath, overwrite: true));
+                downloadProgress?.Report(100);
             }
             else
             {
-                await DownloadFileAsync(new Uri(downloadSource), installerPath);
+                await DownloadFileAsync(new Uri(downloadSource), installerPath, downloadProgress);
             }
 
             if (!string.IsNullOrWhiteSpace(manifest.Sha256))
@@ -228,14 +231,42 @@ public sealed class AutoUpdateService : IDisposable
         }
     }
 
-    private static async Task DownloadFileAsync(Uri uri, string destinationPath)
+    private static async Task DownloadFileAsync(Uri uri, string destinationPath, IProgress<int>? progress)
     {
         using var response = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
 
+        var totalBytes = response.Content.Headers.ContentLength;
         await using var source = await response.Content.ReadAsStreamAsync();
         await using var dest = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-        await source.CopyToAsync(dest);
+
+        var buffer = new byte[81920];
+        long totalRead = 0;
+        var lastPercent = -1;
+
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer);
+            if (read == 0)
+            {
+                break;
+            }
+
+            await dest.WriteAsync(buffer.AsMemory(0, read));
+            totalRead += read;
+
+            if (totalBytes is > 0 && progress is not null)
+            {
+                var percent = (int)Math.Clamp(totalRead * 100 / totalBytes.Value, 0, 100);
+                if (percent != lastPercent)
+                {
+                    lastPercent = percent;
+                    progress.Report(percent);
+                }
+            }
+        }
+
+        progress?.Report(100);
     }
 
     private static async Task<string> ComputeSha256Async(string filePath)

@@ -129,6 +129,7 @@ public partial class MainWindow : Window
 
         RebuildBookmarks();
         ApplyWindowMode();
+        ApplyUiRestrictions();
         UpdateThemeToggleButton();
         UpdateScheduleState();
         UpdateNavigationButtons();
@@ -273,6 +274,25 @@ public partial class MainWindow : Window
     /// <summary>Открывает новую вкладку в верхней полосе и делает её активной.</summary>
     private async Task OpenNewTabAsync(string title, string url, string? bookmarkUrl = null)
     {
+        if (_openTabs.Count >= 1)
+        {
+            if (!_config.AllowMultipleTabs)
+            {
+                if (_activeTab is not null)
+                {
+                    NavigateTabIfAllowed(_activeTab, url);
+                }
+
+                return;
+            }
+
+            if (_config.MaxOpenTabs > 0 && _openTabs.Count >= _config.MaxOpenTabs)
+            {
+                ShowNotification(LocalizationService.Get("MsgTabLimitReached", _config.MaxOpenTabs));
+                return;
+            }
+        }
+
         var tab = new BrowserTab(title, url, bookmarkUrl)
         {
             // Сразу показываем кэшированную иконку, не дожидаясь полной загрузки сайта.
@@ -381,7 +401,7 @@ public partial class MainWindow : Window
         };
 
         var core = webView.CoreWebView2;
-        ConfigureSettings(core.Settings);
+        ConfigureSettings(core.Settings, _config.AllowZoom);
         ApplyWebViewColorScheme(core);
         await ApplyPrintCopyPolicyAsync(tab, core);
         await ApplyAdBlockPolicyAsync(tab, core);
@@ -569,6 +589,25 @@ public partial class MainWindow : Window
         }
     }
 
+    private void Core_PermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
+    {
+        var allowed = e.PermissionKind switch
+        {
+            CoreWebView2PermissionKind.Camera or CoreWebView2PermissionKind.Microphone => _config.AllowCameraAndMic,
+            CoreWebView2PermissionKind.Geolocation => _config.AllowGeolocation,
+            CoreWebView2PermissionKind.Notifications => _config.AllowNotifications,
+            _ => false,
+        };
+
+        e.State = allowed ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+        e.Handled = true;
+
+        if (!allowed)
+        {
+            EventLogService.Warn("Permissions", $"Заблокирован запрос разрешения {e.PermissionKind} для {e.Uri}");
+        }
+    }
+
     private void UpdateScheduleState()
     {
         var now = DateTime.Now;
@@ -601,7 +640,23 @@ public partial class MainWindow : Window
         }
     }
 
-    private static void ConfigureSettings(CoreWebView2Settings settings)
+    private void ApplyUiRestrictions()
+    {
+        NewTabButton.Visibility = _config.AllowMultipleTabs ? Visibility.Visible : Visibility.Collapsed;
+        ThemeToggleButton.Visibility = _config.ShowThemeToggle ? Visibility.Visible : Visibility.Collapsed;
+        ZoomControlsBorder.Visibility = _config.AllowZoom ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var tab in _openTabs)
+        {
+            if (tab.WebView?.CoreWebView2 is { Settings: { } settings })
+            {
+                settings.IsZoomControlEnabled = _config.AllowZoom;
+                settings.IsPinchZoomEnabled = _config.AllowZoom;
+            }
+        }
+    }
+
+    private static void ConfigureSettings(CoreWebView2Settings settings, bool allowZoom)
     {
         // Требуемые ограничения.
         settings.AreDefaultContextMenusEnabled = false;    // правый клик
@@ -609,9 +664,9 @@ public partial class MainWindow : Window
         settings.AreBrowserAcceleratorKeysEnabled = false; // Ctrl+L, Ctrl+O, Ctrl+N, Ctrl+P, Ctrl+S, F5 ...
         settings.IsStatusBarEnabled = false;
 
-        // Разрешаем масштабирование (Ctrl+колёсико, жесты, кнопки на панели).
-        settings.IsZoomControlEnabled = true;
-        settings.IsPinchZoomEnabled = true;
+        // Масштабирование (включается/отключается из настроек).
+        settings.IsZoomControlEnabled = allowZoom;
+        settings.IsPinchZoomEnabled = allowZoom;
 
         // Дополнительное ужесточение.
         settings.IsBuiltInErrorPageEnabled = false;
@@ -656,6 +711,7 @@ public partial class MainWindow : Window
             }
         };
         core.WebResourceRequested += Core_WebResourceRequested;
+        core.PermissionRequested += Core_PermissionRequested;
         core.FrameNavigationStarting += Core_FrameNavigationStarting;
         core.NewWindowRequested += (_, e) => OnTabNewWindowRequested(tab, e);
         core.DownloadStarting += Core_DownloadStarting;
@@ -796,11 +852,17 @@ public partial class MainWindow : Window
 
     private async void OnTabNewWindowRequested(BrowserTab tab, CoreWebView2NewWindowRequestedEventArgs e)
     {
-        // Никаких всплывающих окон: разрешённые ссылки открываем новой вкладкой в этом же окне.
+        // Никаких всплывающих окон: разрешённые ссылки открываем новой вкладкой (или в текущей, если вкладки ограничены).
         e.Handled = true;
 
         if (_guard.IsUrlAllowed(e.Uri))
         {
+            if (!_config.AllowMultipleTabs)
+            {
+                NavigateTabIfAllowed(tab, e.Uri);
+                return;
+            }
+
             var matching = FindMatchingBookmark(e.Uri);
             await OpenNewTabAsync(DescribeUrl(e.Uri), e.Uri, matching?.Url);
         }
@@ -906,7 +968,116 @@ public partial class MainWindow : Window
         NavigateTabIfAllowed(tab, tab.HomeUrl);
     }
 
-    private async void NewTabButton_Click(object sender, RoutedEventArgs e) => await OpenStartupTabAsync();
+    private async void NewTabButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_config.AllowMultipleTabs)
+        {
+            await OpenStartupTabAsync();
+        }
+    }
+
+    private void OpenTab_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_config.EnableTabContextMenu || sender is not FrameworkElement { Tag: BrowserTab tab } element)
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        var menu = new ContextMenu();
+
+        var reloadItem = new MenuItem { Header = LocalizationService.Get("CtxTabReload") };
+        reloadItem.Click += (_, _) =>
+        {
+            if (tab.HasError)
+            {
+                tab.HasError = false;
+                if (ReferenceEquals(_activeTab, tab))
+                {
+                    UpdateActiveTabView();
+                }
+
+                NavigateTabIfAllowed(tab, tab.ErrorUrl ?? tab.HomeUrl);
+            }
+            else
+            {
+                tab.WebView?.CoreWebView2?.Reload();
+            }
+        };
+        menu.Items.Add(reloadItem);
+
+        if (_config.AllowMultipleTabs)
+        {
+            var duplicateItem = new MenuItem { Header = LocalizationService.Get("CtxTabDuplicate") };
+            duplicateItem.Click += async (_, _) =>
+            {
+                var url = tab.WebView?.CoreWebView2?.Source;
+                if (string.IsNullOrWhiteSpace(url) || !_guard.IsUrlAllowed(url))
+                {
+                    url = tab.HomeUrl;
+                }
+
+                await OpenNewTabAsync(tab.Title, url, tab.BookmarkUrl);
+            };
+            menu.Items.Add(duplicateItem);
+        }
+
+        var pinItem = new MenuItem
+        {
+            Header = tab.IsPinned ? LocalizationService.Get("CtxTabUnpin") : LocalizationService.Get("CtxTabPin"),
+        };
+        pinItem.Click += (_, _) => TogglePinTab(tab);
+        menu.Items.Add(pinItem);
+
+        if (tab.WebView?.CoreWebView2 is { } core)
+        {
+            var muteItem = new MenuItem
+            {
+                Header = tab.IsMuted ? LocalizationService.Get("CtxTabUnmute") : LocalizationService.Get("CtxTabMute"),
+            };
+            muteItem.Click += (_, _) =>
+            {
+                core.IsMuted = !core.IsMuted;
+                tab.IsMuted = core.IsMuted;
+            };
+            menu.Items.Add(muteItem);
+        }
+
+        var otherClosable = _openTabs.Where(t => !ReferenceEquals(t, tab) && !t.IsPinned).ToList();
+        if (tab.ShowCloseButton || otherClosable.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+        }
+
+        if (tab.ShowCloseButton)
+        {
+            var closeItem = new MenuItem { Header = LocalizationService.Get("CtxTabClose") };
+            closeItem.Click += async (_, _) => await CloseTabAsync(tab);
+            menu.Items.Add(closeItem);
+        }
+
+        if (otherClosable.Count > 0)
+        {
+            var closeOthersItem = new MenuItem { Header = LocalizationService.Get("CtxTabCloseOthers") };
+            closeOthersItem.Click += async (_, _) =>
+            {
+                foreach (var other in otherClosable)
+                {
+                    CloseTabInternal(other);
+                }
+
+                if (!ReferenceEquals(_activeTab, tab))
+                {
+                    await ActivateTabAsync(tab);
+                }
+            };
+            menu.Items.Add(closeOthersItem);
+        }
+
+        menu.PlacementTarget = element;
+        menu.IsOpen = true;
+    }
 
     private async void OpenTab_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -945,8 +1116,10 @@ public partial class MainWindow : Window
 
     private async void QuickSiteButton_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        // Средний клик по закладке открывает её в новой вкладке.
-        if (e.ChangedButton == MouseButton.Middle && sender is Button { Tag: QuickSiteBookmark bookmark })
+        // Средний клик по закладке открывает её в новой вкладке (если разрешены вкладки).
+        if (_config.AllowMultipleTabs &&
+            e.ChangedButton == MouseButton.Middle &&
+            sender is Button { Tag: QuickSiteBookmark bookmark })
         {
             e.Handled = true;
             await OpenNewTabAsync(bookmark.Title, bookmark.Url, bookmark.Url);
@@ -1014,6 +1187,10 @@ public partial class MainWindow : Window
         if (existingTab is not null)
         {
             await ActivateTabAsync(existingTab);
+        }
+        else if (!_config.AllowMultipleTabs && _activeTab is not null)
+        {
+            NavigateTabIfAllowed(_activeTab, bookmark.Url);
         }
         else
         {
@@ -1434,7 +1611,11 @@ public partial class MainWindow : Window
             if (key == Key.T)
             {
                 e.Handled = true;
-                _ = OpenStartupTabAsync();
+                if (_config.AllowMultipleTabs)
+                {
+                    _ = OpenStartupTabAsync();
+                }
+
                 return;
             }
 
@@ -1463,21 +1644,21 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (key is Key.OemPlus or Key.Add)
+            if (_config.AllowZoom && key is Key.OemPlus or Key.Add)
             {
                 e.Handled = true;
                 AdjustActiveZoom(ZoomStepPercent);
                 return;
             }
 
-            if (key is Key.OemMinus or Key.Subtract)
+            if (_config.AllowZoom && key is Key.OemMinus or Key.Subtract)
             {
                 e.Handled = true;
                 AdjustActiveZoom(-ZoomStepPercent);
                 return;
             }
 
-            if (key is Key.D0 or Key.NumPad0)
+            if (_config.AllowZoom && key is Key.D0 or Key.NumPad0)
             {
                 e.Handled = true;
                 SetActiveZoom(_config.ZoomPercent);
@@ -1535,7 +1716,8 @@ public partial class MainWindow : Window
                 _config,
                 ConfigLoader.DefaultPath,
                 ClearBrowsingDataAsync,
-                url => _autoUpdate.CheckAndApplyAsync(url))
+                (url, progress) => _autoUpdate.CheckAndApplyAsync(url, progress),
+                url => _remoteConfig.CheckNowWithResultAsync(url))
             {
                 Owner = this,
                 Topmost = Topmost,
@@ -1667,6 +1849,7 @@ public partial class MainWindow : Window
         _autoUpdate.Configure(config);
         RebuildBookmarks();
         ApplyWindowMode();
+        ApplyUiRestrictions();
         UpdateScheduleState();
 
         // Применяем новый масштаб, политику печати/копирования/рекламы и проверяем белый список.

@@ -30,7 +30,8 @@ public sealed record IdleTimeoutOption(int Minutes, string Label);
 public partial class SettingsWindow : Window
 {
     private readonly Func<Task>? _clearBrowsingData;
-    private readonly Func<string?, Task<UpdateCheckResult>>? _checkUpdatesAsync;
+    private readonly Func<string?, IProgress<int>?, Task<UpdateCheckResult>>? _checkUpdatesAsync;
+    private readonly Func<string?, Task<RemoteConfigCheckResult>>? _checkRemoteConfigAsync;
     private readonly string _configPath;
     private readonly ObservableCollection<QuickSiteRow> _quickSites = [];
     private string _existingSettingsPassword = BrowserConfig.DefaultSettingsPassword;
@@ -41,13 +42,15 @@ public partial class SettingsWindow : Window
         BrowserConfig current,
         string configPath,
         Func<Task>? clearBrowsingData,
-        Func<string?, Task<UpdateCheckResult>>? checkUpdatesAsync = null)
+        Func<string?, IProgress<int>?, Task<UpdateCheckResult>>? checkUpdatesAsync = null,
+        Func<string?, Task<RemoteConfigCheckResult>>? checkRemoteConfigAsync = null)
     {
         ArgumentNullException.ThrowIfNull(current);
 
         _configPath = configPath;
         _clearBrowsingData = clearBrowsingData;
         _checkUpdatesAsync = checkUpdatesAsync;
+        _checkRemoteConfigAsync = checkRemoteConfigAsync;
 
         InitializeComponent();
 
@@ -55,6 +58,7 @@ public partial class SettingsWindow : Window
         VersionBadgeText.Text = $"v{AutoUpdateService.CurrentVersionString}";
         ClearDataButton.IsEnabled = clearBrowsingData is not null;
         CheckUpdateNowButton.IsEnabled = checkUpdatesAsync is not null;
+        CheckConfigNowButton.IsEnabled = checkRemoteConfigAsync is not null;
 
         LanguageCombo.ItemsSource = LocalizationService.SupportedLanguages;
 
@@ -104,6 +108,14 @@ public partial class SettingsWindow : Window
         ZoomSlider.Value = Math.Clamp(config.ZoomPercent, 80, 200);
         ZoomValueText.Text = $"{(int)ZoomSlider.Value}%";
         BlockAdsBox.IsChecked = config.BlockAds;
+        AllowMultipleTabsBox.IsChecked = config.AllowMultipleTabs;
+        MaxOpenTabsBox.Text = config.MaxOpenTabs.ToString();
+        ShowThemeToggleBox.IsChecked = config.ShowThemeToggle;
+        AllowZoomBox.IsChecked = config.AllowZoom;
+        EnableTabContextMenuBox.IsChecked = config.EnableTabContextMenu;
+        AllowCameraAndMicBox.IsChecked = config.AllowCameraAndMic;
+        AllowGeolocationBox.IsChecked = config.AllowGeolocation;
+        AllowNotificationsBox.IsChecked = config.AllowNotifications;
         AllowDownloadsBox.IsChecked = config.AllowDownloads;
         StrictFrameCheckBox.IsChecked = config.StrictFrameCheck;
         BlockPrintAndCopyBox.IsChecked = config.BlockPrintAndCopy;
@@ -138,7 +150,7 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private BrowserConfig BuildConfig(int idleResetMinutes, int remoteIntervalMinutes, int autoUpdateIntervalMinutes) => new()
+    private BrowserConfig BuildConfig(int idleResetMinutes, int remoteIntervalMinutes, int autoUpdateIntervalMinutes, int maxOpenTabs) => new()
     {
         StartUrl = StartUrlBox.Text,
         Fullscreen = FullscreenBox.IsChecked == true,
@@ -150,6 +162,14 @@ public partial class SettingsWindow : Window
         Language = LanguageCombo.SelectedValue as string ?? LocalizationService.DefaultLanguage,
         BlockAds = BlockAdsBox.IsChecked == true,
         CustomBlockedAdDomains = SplitLines(CustomAdDomainsBox.Text),
+        AllowMultipleTabs = AllowMultipleTabsBox.IsChecked == true,
+        MaxOpenTabs = maxOpenTabs,
+        ShowThemeToggle = ShowThemeToggleBox.IsChecked == true,
+        AllowZoom = AllowZoomBox.IsChecked == true,
+        EnableTabContextMenu = EnableTabContextMenuBox.IsChecked == true,
+        AllowCameraAndMic = AllowCameraAndMicBox.IsChecked == true,
+        AllowGeolocation = AllowGeolocationBox.IsChecked == true,
+        AllowNotifications = AllowNotificationsBox.IsChecked == true,
         AllowDownloads = AllowDownloadsBox.IsChecked == true,
         StrictFrameCheck = StrictFrameCheckBox.IsChecked == true,
         BlockPrintAndCopy = BlockPrintAndCopyBox.IsChecked == true,
@@ -202,7 +222,15 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        var config = BuildConfig(idleResetMinutes, remoteIntervalMinutes, autoUpdateIntervalMinutes);
+        if (!int.TryParse(MaxOpenTabsBox.Text.Trim(), out var maxOpenTabs) || maxOpenTabs < 0)
+        {
+            NavKiosk.IsChecked = true;
+            ShowMessage("Лимит открытых вкладок должен быть целым числом (0 — без ограничений).", isError: true);
+            MaxOpenTabsBox.Focus();
+            return;
+        }
+
+        var config = BuildConfig(idleResetMinutes, remoteIntervalMinutes, autoUpdateIntervalMinutes, maxOpenTabs);
 
         var incomplete = config.QuickSites.FirstOrDefault(s => string.IsNullOrWhiteSpace(s.Title) || string.IsNullOrWhiteSpace(s.Url));
         if (incomplete is not null)
@@ -436,9 +464,14 @@ public partial class SettingsWindow : Window
             autoUpdateIntervalMinutes = 60;
         }
 
+        if (!int.TryParse(MaxOpenTabsBox.Text.Trim(), out var maxOpenTabs) || maxOpenTabs < 0)
+        {
+            maxOpenTabs = 0;
+        }
+
         try
         {
-            var config = BuildConfig(idleResetMinutes, remoteIntervalMinutes, autoUpdateIntervalMinutes);
+            var config = BuildConfig(idleResetMinutes, remoteIntervalMinutes, autoUpdateIntervalMinutes, maxOpenTabs);
             ConfigLoader.Prepare(config);
             _ = ConfigLoader.CreateGuard(config);
 
@@ -466,6 +499,48 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private async void CheckConfigNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_checkRemoteConfigAsync is null)
+        {
+            return;
+        }
+
+        CheckConfigNowButton.IsEnabled = false;
+        ShowMessage(LocalizationService.Get("MsgCheckingConfig"), isError: false);
+        try
+        {
+            var normalized = ConfigLoader.NormalizeRemoteSourceUrl(RemoteConfigUrlBox.Text);
+            if (!string.Equals(RemoteConfigUrlBox.Text, normalized, StringComparison.Ordinal))
+            {
+                RemoteConfigUrlBox.Text = normalized;
+            }
+
+            var result = await _checkRemoteConfigAsync(normalized);
+            if (result.Updated && result.Config is { } updatedConfig)
+            {
+                _isInitializing = true;
+                try
+                {
+                    LoadFrom(updatedConfig);
+                    LocalizationService.ApplyLanguage(updatedConfig.Language);
+                    PopulateIdleOptions(updatedConfig.IdleResetMinutes);
+                    ConfigPathText.Text = LocalizationService.Get("LblConfigPath", _configPath);
+                }
+                finally
+                {
+                    _isInitializing = false;
+                }
+            }
+
+            ShowMessage(result.Message, isError: result.IsError);
+        }
+        finally
+        {
+            CheckConfigNowButton.IsEnabled = true;
+        }
+    }
+
     private async void CheckUpdateNow_Click(object sender, RoutedEventArgs e)
     {
         if (_checkUpdatesAsync is null)
@@ -475,9 +550,11 @@ public partial class SettingsWindow : Window
 
         CheckUpdateNowButton.IsEnabled = false;
         ShowMessage(LocalizationService.Get("MsgCheckingUpdates"), isError: false);
+        var progress = new Progress<int>(percent =>
+            ShowMessage(LocalizationService.Get("MsgDownloadingUpdate", percent), isError: false));
         try
         {
-            var result = await _checkUpdatesAsync(AutoUpdateUrlBox.Text);
+            var result = await _checkUpdatesAsync(AutoUpdateUrlBox.Text, progress);
             ShowMessage(result.Message, isError: result.IsError);
             if (result.UpdateStarted)
             {

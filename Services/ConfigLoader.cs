@@ -138,6 +138,70 @@ public static class ConfigLoader
         }
     }
 
+    /// <summary>
+    /// Автоматически преобразует обычные ссылки «Поделиться» Google Диска, Dropbox и GitHub
+    /// в прямые HTTPS-ссылки для скачивания файла. Сетевые UNC-пути оставляет без изменений.
+    /// </summary>
+    public static string NormalizeRemoteSourceUrl(string? raw)
+    {
+        var value = (raw ?? string.Empty).Trim();
+        if (value.Length == 0 || IsNetworkOrLocalPath(value))
+        {
+            return value;
+        }
+
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        {
+            return value;
+        }
+
+        var host = uri.IdnHost.ToLowerInvariant();
+
+        // Google Drive: https://drive.google.com/file/d/<ID>/view... → https://drive.google.com/uc?export=download&id=<ID>
+        if (host == "drive.google.com")
+        {
+            const string marker = "/file/d/";
+            var idx = uri.AbsolutePath.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0)
+            {
+                var rest = uri.AbsolutePath[(idx + marker.Length)..];
+                var slash = rest.IndexOf('/');
+                var fileId = slash > 0 ? rest[..slash] : rest;
+                if (!string.IsNullOrWhiteSpace(fileId))
+                {
+                    return $"https://drive.google.com/uc?export=download&id={Uri.EscapeDataString(fileId)}";
+                }
+            }
+        }
+
+        // GitHub blob: https://github.com/user/repo/blob/branch/path → https://raw.githubusercontent.com/user/repo/branch/path
+        if (host is "github.com" or "www.github.com")
+        {
+            var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length >= 5 && string.Equals(segments[2], "blob", StringComparison.OrdinalIgnoreCase))
+            {
+                var tail = string.Join('/', segments.Skip(3));
+                return $"https://raw.githubusercontent.com/{segments[0]}/{segments[1]}/{tail}";
+            }
+        }
+
+        // Dropbox: dl=0 → dl=1
+        if (host is "dropbox.com" or "www.dropbox.com")
+        {
+            if (value.Contains("dl=0", StringComparison.OrdinalIgnoreCase))
+            {
+                return value.Replace("dl=0", "dl=1", StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (!value.Contains("dl=1", StringComparison.OrdinalIgnoreCase))
+            {
+                return value.Contains('?') ? value + "&dl=1" : value + "?dl=1";
+            }
+        }
+
+        return value;
+    }
+
     /// <summary>Возвращает <c>true</c>, если строка — сетевой UNC-путь (<c>\\SERVER\...</c>) или локальный путь к файлу.</summary>
     public static bool IsNetworkOrLocalPath(string? value)
     {
@@ -266,8 +330,8 @@ public static class ConfigLoader
         config.ScheduleMessage = string.IsNullOrWhiteSpace(config.ScheduleMessage)
             ? "Киоск временно не работает."
             : config.ScheduleMessage.Trim();
-        config.RemoteConfigUrl = (config.RemoteConfigUrl ?? string.Empty).Trim();
-        config.AutoUpdateUrl = (config.AutoUpdateUrl ?? string.Empty).Trim();
+        config.RemoteConfigUrl = NormalizeRemoteSourceUrl(config.RemoteConfigUrl);
+        config.AutoUpdateUrl = NormalizeRemoteSourceUrl(config.AutoUpdateUrl);
 
         config.AllowedDomains = CleanList(config.AllowedDomains ?? [])
             .Where(d => !string.Equals(d, "http", StringComparison.OrdinalIgnoreCase) &&
@@ -424,6 +488,11 @@ public static class ConfigLoader
         if (config.IdleResetMinutes < 0)
         {
             throw new ConfigurationException("Таймаут сброса по бездействию (IdleResetMinutes) не может быть отрицательным.");
+        }
+
+        if (config.MaxOpenTabs < 0)
+        {
+            throw new ConfigurationException("Лимит открытых вкладок (MaxOpenTabs) не может быть отрицательным.");
         }
 
         if (config.ZoomPercent is < 80 or > 200)

@@ -298,6 +298,46 @@
 
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecUiModules}" />
+                                <CheckBox x:Name="AllowMultipleTabsBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkAllowMultipleTabs}" />
+                                <TextBlock Style="{StaticResource FieldLabelStyle}"
+                                           Text="{DynamicResource Loc.LblMaxOpenTabs}" />
+                                <TextBox x:Name="MaxOpenTabsBox"
+                                         Width="110"
+                                         Margin="0,0,0,6"
+                                         HorizontalAlignment="Left"
+                                         Style="{StaticResource SettingsTextBoxStyle}" />
+                                <CheckBox x:Name="ShowThemeToggleBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkShowThemeToggle}" />
+                                <CheckBox x:Name="AllowZoomBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkAllowZoom}" />
+                                <CheckBox x:Name="EnableTabContextMenuBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkEnableTabContextMenu}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecSitePermissions}" />
+                                <CheckBox x:Name="AllowCameraAndMicBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkAllowCameraMic}" />
+                                <CheckBox x:Name="AllowGeolocationBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkAllowGeolocation}" />
+                                <CheckBox x:Name="AllowNotificationsBox"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Content="{DynamicResource Loc.ChkAllowNotifications}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
                                 <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="{DynamicResource Loc.SecContentFilter}" />
                                 <CheckBox x:Name="BlockAdsBox"
                                           Style="{StaticResource SettingsCheckBoxStyle}"
@@ -389,12 +429,22 @@
                                 <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6"
                                            Text="{DynamicResource Loc.LblRemoteConfigUrl}" />
                                 <TextBox x:Name="RemoteConfigUrlBox" Style="{StaticResource SettingsTextBoxStyle}" />
-                                <TextBlock Style="{StaticResource FieldLabelStyle}"
-                                           Text="{DynamicResource Loc.LblRemoteConfigInterval}" />
-                                <TextBox x:Name="RemoteConfigIntervalBox"
-                                         Width="120"
-                                         HorizontalAlignment="Left"
-                                         Style="{StaticResource SettingsTextBoxStyle}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Bottom">
+                                    <StackPanel Margin="0,0,16,0">
+                                        <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,4"
+                                                   Text="{DynamicResource Loc.LblRemoteConfigInterval}" />
+                                        <TextBox x:Name="RemoteConfigIntervalBox"
+                                                 Width="120"
+                                                 HorizontalAlignment="Left"
+                                                 Style="{StaticResource SettingsTextBoxStyle}" />
+                                    </StackPanel>
+                                    <Button x:Name="CheckConfigNowButton"
+                                            VerticalAlignment="Bottom"
+                                            Height="34"
+                                            Style="{StaticResource DialogButtonStyle}"
+                                            Content="{DynamicResource Loc.BtnCheckConfigNow}"
+                                            Click="CheckConfigNow_Click" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 

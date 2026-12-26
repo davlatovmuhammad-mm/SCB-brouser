@@ -6,9 +6,12 @@ using RestrictedBrowser.Models;
 
 namespace RestrictedBrowser.Services;
 
+/// <summary>Результат ручной проверки удалённой конфигурации.</summary>
+public sealed record RemoteConfigCheckResult(bool Updated, bool IsError, string Message, BrowserConfig? Config = null);
+
 /// <summary>
-/// Периодически загружает <c>config.json</c> по HTTPS-ссылке, проверяет корректность
-/// и уведомляет приложение о новой конфигурации.
+/// Периодически загружает <c>config.json</c> по HTTPS-ссылке или из сетевой папки,
+/// проверяет корректность и уведомляет приложение о новой конфигурации.
 /// </summary>
 public sealed class RemoteConfigService : IDisposable
 {
@@ -62,40 +65,55 @@ public sealed class RemoteConfigService : IDisposable
         _timer.Start();
     }
 
-    public async Task CheckNowAsync()
+    public Task CheckNowAsync() => CheckNowWithResultAsync(urlOverride: null);
+
+    public async Task<RemoteConfigCheckResult> CheckNowWithResultAsync(string? urlOverride = null)
     {
-        if (_disposed || _checkInProgress || string.IsNullOrWhiteSpace(_remoteUrl))
+        if (_disposed)
         {
-            return;
+            return new RemoteConfigCheckResult(false, true, "Сервис остановлен.");
         }
 
-        if (!ConfigLoader.IsValidUpdateSource(_remoteUrl))
+        var source = ConfigLoader.NormalizeRemoteSourceUrl(string.IsNullOrWhiteSpace(urlOverride) ? _remoteUrl : urlOverride);
+        if (string.IsNullOrWhiteSpace(source))
         {
-            EventLogService.Warn("RemoteConfig", $"Отклонён небезопасный источник: {_remoteUrl}");
-            return;
+            return new RemoteConfigCheckResult(false, true, "Ссылка на удалённый config.json не задана.");
+        }
+
+        if (!ConfigLoader.IsValidUpdateSource(source))
+        {
+            EventLogService.Warn("RemoteConfig", $"Отклонён небезопасный источник: {source}");
+            return new RemoteConfigCheckResult(false, true, "Источник должен быть https:// или сетевой папкой (\\\\SERVER\\SCB\\config.json).");
+        }
+
+        if (_checkInProgress)
+        {
+            return new RemoteConfigCheckResult(false, false, "Проверка конфигурации уже выполняется…");
         }
 
         _checkInProgress = true;
         try
         {
             string json;
-            if (ConfigLoader.IsNetworkOrLocalPath(_remoteUrl))
+            if (ConfigLoader.IsNetworkOrLocalPath(source))
             {
-                if (!File.Exists(_remoteUrl))
+                if (!File.Exists(source))
                 {
-                    EventLogService.Warn("RemoteConfig", $"Файл конфигурации не найден: {_remoteUrl}");
-                    return;
+                    var msg = $"Файл конфигурации не найден: {source}";
+                    EventLogService.Warn("RemoteConfig", msg);
+                    return new RemoteConfigCheckResult(false, true, msg);
                 }
 
-                json = await File.ReadAllTextAsync(_remoteUrl);
+                json = await File.ReadAllTextAsync(source);
             }
             else
             {
-                using var response = await Http.GetAsync(_remoteUrl);
+                using var response = await Http.GetAsync(source);
                 if (!response.IsSuccessStatusCode)
                 {
-                    EventLogService.Warn("RemoteConfig", $"Сервер вернул код {(int)response.StatusCode} для {_remoteUrl}");
-                    return;
+                    var msg = $"Сервер вернул код {(int)response.StatusCode}.";
+                    EventLogService.Warn("RemoteConfig", $"{msg} ({source})");
+                    return new RemoteConfigCheckResult(false, true, msg);
                 }
 
                 json = await response.Content.ReadAsStringAsync();
@@ -107,29 +125,35 @@ public sealed class RemoteConfigService : IDisposable
             var signature = ComputeSignature(remoteConfig);
             if (string.Equals(signature, _lastAppliedSignature, StringComparison.Ordinal))
             {
-                return;
+                return new RemoteConfigCheckResult(false, false, "Локальная конфигурация уже актуальна.");
             }
 
             ConfigLoader.Save(remoteConfig, _localConfigPath);
             _lastAppliedSignature = signature;
-            EventLogService.Info("RemoteConfig", $"Загружена и применена новая конфигурация из {_remoteUrl}");
+            EventLogService.Info("RemoteConfig", $"Загружена и применена новая конфигурация из {source}");
 
             if (ConfigUpdated is not null)
             {
                 await ConfigUpdated.Invoke(remoteConfig, guard);
             }
+
+            return new RemoteConfigCheckResult(true, false, "Конфигурация обновлена и применена.", remoteConfig);
         }
         catch (ConfigurationException ex)
         {
             EventLogService.Warn("RemoteConfig", $"Удалённый config.json отклонён валидацией: {ex.Message}");
+            return new RemoteConfigCheckResult(false, true, $"Ошибка в удалённом config.json: {ex.Message}");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
         {
-            EventLogService.Warn("RemoteConfig", $"Не удалось загрузить конфигурацию из {_remoteUrl}: {ex.Message}");
+            var msg = $"Не удалось загрузить конфигурацию: {ex.Message}";
+            EventLogService.Warn("RemoteConfig", $"{msg} ({source})");
+            return new RemoteConfigCheckResult(false, true, msg);
         }
         catch (Exception ex)
         {
             EventLogService.Error("RemoteConfig", "Ошибка при обновлении удалённой конфигурации", ex);
+            return new RemoteConfigCheckResult(false, true, $"Ошибка обновления: {ex.Message}");
         }
         finally
         {

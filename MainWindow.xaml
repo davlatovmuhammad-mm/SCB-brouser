@@ -130,6 +130,7 @@
                                               ToolTip="{Binding Title}"
                                               shell:WindowChrome.IsHitTestVisibleInChrome="True"
                                               MouseLeftButtonDown="OpenTab_MouseLeftButtonDown"
+                                              MouseRightButtonUp="OpenTab_MouseRightButtonUp"
                                               MouseDown="OpenTab_MouseDown">
                                         <Grid.Style>
                                             <Style TargetType="Grid">
@@ -450,7 +451,8 @@
                                 ToolTip="{DynamicResource Loc.TipThemeDark}"
                                 Click="ThemeToggleButton_Click" />
 
-                        <Border Padding="2"
+                        <Border x:Name="ZoomControlsBorder"
+                                Padding="2"
                                 VerticalAlignment="Center"
                                 CornerRadius="14"
                                 Background="{DynamicResource InputBackgroundBrush}">

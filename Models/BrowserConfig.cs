@@ -44,6 +44,30 @@ public sealed class BrowserConfig
     /// <summary>Дополнительные пользовательские рекламные домены для блокировки.</summary>
     public List<string> CustomBlockedAdDomains { get; set; } = [];
 
+    /// <summary>Разрешить открытие нескольких вкладок (кнопка +, Ctrl+T, новые окна).</summary>
+    public bool AllowMultipleTabs { get; set; } = true;
+
+    /// <summary>Максимальное число одновременно открытых вкладок (0 — без ограничений).</summary>
+    public int MaxOpenTabs { get; set; }
+
+    /// <summary>Показывать кнопку переключения ночного режима (луна/солнце) на панели.</summary>
+    public bool ShowThemeToggle { get; set; } = true;
+
+    /// <summary>Разрешить пользователю масштабировать страницы (панель масштаба, Ctrl+колёсико, жесты).</summary>
+    public bool AllowZoom { get; set; } = true;
+
+    /// <summary>Включить контекстное меню вкладки по правому клику (ПКМ).</summary>
+    public bool EnableTabContextMenu { get; set; } = true;
+
+    /// <summary>Разрешить сайтам доступ к камере и микрофону.</summary>
+    public bool AllowCameraAndMic { get; set; }
+
+    /// <summary>Разрешить сайтам доступ к геолокации.</summary>
+    public bool AllowGeolocation { get; set; }
+
+    /// <summary>Разрешить сайтам показывать системные уведомления.</summary>
+    public bool AllowNotifications { get; set; }
+
     /// <summary>Включить расписание работы (ночной режим вне рабочих часов).</summary>
     public bool ScheduleEnabled { get; set; }
 
