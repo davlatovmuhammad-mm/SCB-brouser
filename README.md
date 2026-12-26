@@ -11,8 +11,14 @@
 ### Главное окно (Chrome Refresh UI)
 ![Главное окно SCB](docs/screenshots/browser-main.jpg)
 
-### Скрытое меню настроек (`Ctrl + Alt + P`)
-![Меню настроек SCB](docs/screenshots/settings.jpg)
+### Скрытое меню настроек (`Ctrl + Alt + P`) — Вкладки и белый список
+![Настройки SCB — Вкладки и сайты](docs/screenshots/settings-sites.jpg)
+
+### Киоск-режим и блокировка рекламы
+![Настройки SCB — Киоск и защита](docs/screenshots/settings-kiosk.jpg)
+
+### Локальный конфиг, удалённые настройки и автообновление
+![Настройки SCB — Обновления и сеть](docs/screenshots/settings-updates.jpg)
 
 ---
 
