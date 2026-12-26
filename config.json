@@ -6,29 +6,51 @@
   "AutoRestartOnCrash": true,
   "ZoomPercent": 100,
   "Theme": "Light",
-  "Language": "ru",
   "AllowDownloads": false,
   "StrictFrameCheck": false,
   "BlockPrintAndCopy": false,
-  "BlockAds": true,
   "ScheduleEnabled": false,
   "WorkStartTime": "08:00",
   "WorkEndTime": "20:00",
   "ScheduleMessage": "Киоск временно не работает.",
   "RemoteConfigUrl": "",
   "RemoteConfigIntervalMinutes": 0,
-  "AutoUpdateUrl": "",
-  "AutoUpdateIntervalMinutes": 60,
   "AdminExitPassword": "1234",
   "SettingsPassword": "0000",
   "AllowedDomains": [
-    "example.com"
+    "example.com",
+    "formula55.tj",
+    "https",
+    "www.sofascore.com",
+    "1xbet.tj",
+    "www.365scores.com",
+    "www.flashscore.com.ua"
   ],
   "AllowedPathPrefixes": [],
   "QuickSites": [
-    { "Title": "Главная", "Url": "https://example.com" },
-    { "Title": "Портал", "Url": "https://www.example.com/" },
-    { "Title": "Документация", "Url": "https://example.com/docs" }
+    {
+      "Title": "FORMULA",
+      "Url": "https://formula55.tj"
+    },
+    {
+      "Title": "FORMULA 2",
+      "Url": "https://old.formula55.tj"
+    },
+    {
+      "Title": "FLASHSCORE",
+      "Url": "https://www.flashscore.com.ua/"
+    },
+    {
+      "Title": "365score",
+      "Url": "https://www.365scores.com/ru"
+    },
+    {
+      "Title": "SOFA",
+      "Url": "https://www.sofascore.com/ru"
+    },
+    {
+      "Title": "1XBET",
+      "Url": "https://1xbet.tj/ru"
+    }
   ]
 }
-
