@@ -6,6 +6,16 @@
 
 ---
 
+## Скриншоты
+
+### Главное окно (Chrome Refresh UI)
+![Главное окно SCB](docs/screenshots/browser-main.jpg)
+
+### Скрытое меню настроек (`Ctrl + Alt + P`)
+![Меню настроек SCB](docs/screenshots/settings.jpg)
+
+---
+
 ## Возможности
 
 ### Безопасность и киоск-режим
